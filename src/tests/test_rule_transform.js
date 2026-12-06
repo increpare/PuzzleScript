@@ -33,6 +33,10 @@ const cases = [
     // (c) prelude modifiers are kept.
     ['rigid kept', 'rigid up [ > Player | Crate ] -> [ > Player | > Crate ]', 'down', 'rigid down [ > Player | Crate ] -> [ > Player | > Crate ]'],
     ['late + kept', 'late + up [ Player ] -> [ Player ]', 'down', 'late + down [ Player ] -> [ Player ]'],
+    // Codex review 6210484110, finding 1: `random` is a prelude modifier too.
+    ['random direction kept', 'random up [ Player_u | Crate ] -> [ up Player | Crate ]', 'down', 'random down [ Player_d | Crate ] -> [ down Player | Crate ]'],
+    ['random kept, directionless suffix', 'random [ marshmallow_u fire ] -> [ roasted_u fire ]', 'down', 'random [ marshmallow_d fire ] -> [ roasted_d fire ]'],
+    ['random up same direction gives nothing', 'random up [ Player ] -> [ Player ]', 'up', null],
     // (d) relative markers: ^/v swap under mirrors, stay under rotations.
     ['^ flips to v under mirror', 'up [ ^ Player | Crate ] -> [ > Player | > Crate ]', 'down', 'down [ v Player | Crate ] -> [ > Player | > Crate ]'],
     ['v flips to ^ under mirror', 'up [ v Player ] -> [ Player ]', 'down', 'down [ ^ Player ] -> [ Player ]'],
