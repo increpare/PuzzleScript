@@ -2,7 +2,7 @@
   "scripts": {
     "start": "python src/runserver.py",
     "build": "node compile.js",
-    "test": "node src/tests/run_tests_node.js"
+    "test": "node src/tests/run_tests_node.js && node src/tests/test_rule_transform.js"
   },
   "dependencies": {
     "@jridgewell/gen-mapping": "^0.3.13",
