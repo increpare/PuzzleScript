@@ -129,7 +129,7 @@ class RuleTransform {
         for (var i = 0; i < tokens.length; i++) {
             var t = tokens[i].toLowerCase();
             if (RuleTransform.RULE_DIRECTION_TOKENS.indexOf(t) >= 0) return t;
-            if (t !== 'late' && t !== 'rigid' && t !== '+' && t !== '') return null;
+            if (t !== 'late' && t !== 'rigid' && t !== '+' && t !== 'random' && t !== '') return null;
         }
         return null;
     }
@@ -332,7 +332,7 @@ class RuleTransform {
         var bracketIdx = line.indexOf('[');
         var prelude = bracketIdx >= 0 ? line.substring(0, bracketIdx) : '';
         var modifiers = prelude.split(/\s+/).filter(function (t) {
-            return t !== '' && ['late', 'rigid', '+'].indexOf(t.toLowerCase()) >= 0;
+            return t !== '' && ['late', 'rigid', '+', 'random'].indexOf(t.toLowerCase()) >= 0;
         });
 
         /*

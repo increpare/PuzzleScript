@@ -496,7 +496,7 @@
                     for (var ln = 0; ln < editor.lineCount(); ln++) {
                         if (ln === cur.line) continue;
                         var other = editor.getLine(ln);
-                        if (other && other.trim().replace(/\s+/g, ' ').toLowerCase() === normalized) {
+                        if (other && RuleTransform.stripRuleComment(other).trim().replace(/\s+/g, ' ').toLowerCase() === normalized) {
                             duplicate = true;
                             break;
                         }
@@ -766,18 +766,6 @@
                     }
                 }
             }
-            // The mirrored rule is the point of the feature, so it goes first
-            // (and is the default accept) instead of trailing the plain
-            // direction word.
-            if (ruleMirrorFirst.length) {
-                list = ruleMirrorFirst.concat(list);
-            }
-
-            //state.legend_aggregates
-            //state.legend_synonyms
-            //state.legend_properties
-            //state.objects
-
             //remove words from the toexclude list
 
             
@@ -805,6 +793,12 @@
                     list.unshift(newhead);
                     break;
                 }
+            }
+            // The mirrored rule goes first AFTER the exact-match promotion
+            // above, or the promotion moves the plain direction word ahead
+            // of it again and Enter inserts just the direction.
+            if (ruleMirrorFirst.length) {
+                list = ruleMirrorFirst.concat(list);
             }
             //if you're editing mid-word rather than at the end, no hints.
             if (tok.string.trim().length>curWord.length){
