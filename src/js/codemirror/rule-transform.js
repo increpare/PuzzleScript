@@ -145,6 +145,17 @@ class RuleTransform {
         "moving", "stationary", "randomdir", "random", "orthogonal", "action", "...", "parallel", "perpendicular", "no"
     ];
 
+    // Relative movement markers: '^' is 90deg CCW from the rule's direction,
+    // 'v' is 90deg CW, '<' is behind it and '>' is ahead of it (see
+    // convertRelativeDirsToAbsolute in compiler.js). Rotating a rule rotates
+    // the rule direction and the markers together, so rotations leave them
+    // alone; mirroring flips handedness, so '^' and 'v' swap. '<' and '>'
+    // are unchanged by every transformation.
+    static mirror_symbol_map = {
+        "MIRROR_V": { "^": "v", "v": "^" },
+        "MIRROR_H": { "^": "v", "v": "^" },
+    };
+
 
     static get_object_directional_suffix(token) {
         for (var i = 0; i < RuleTransform.DIRECTIONAL_PAIRINGS.length; i++) {
@@ -291,6 +302,8 @@ class RuleTransform {
     }
 
     static applyTransformationToToken(token, transformation) {
+        var mirrored = RuleTransform.mirror_symbol_map[transformation];
+        if (mirrored && mirrored[token]) return mirrored[token];
         if (RuleTransform.invariant_tokens.indexOf(token) >= 0) return token;
         if (RuleTransform.direction_transformations[token]) {
             return RuleTransform.direction_transformations[token][transformation];
@@ -310,9 +323,17 @@ class RuleTransform {
         if (idx < 0) return line;
         return line.substring(idx);
     }
-    static applyTransformation(line, transformation) {
+    static applyTransformation(line, transformation, fromDir) {
         line = RuleTransform.stripRuleComment(line);
-        var fromDir = RuleTransform.getFirstRuleDirection(line);
+        // fromDir null means the rule has no direction prefix (see
+        // tryTransformRuleLine); undefined means work it out from the line.
+        if (fromDir === undefined) fromDir = RuleTransform.getFirstRuleDirection(line);
+        // Keep prelude modifiers (late/rigid/+) that strip_prelude below drops.
+        var bracketIdx = line.indexOf('[');
+        var prelude = bracketIdx >= 0 ? line.substring(0, bracketIdx) : '';
+        var modifiers = prelude.split(/\s+/).filter(function (t) {
+            return t !== '' && ['late', 'rigid', '+'].indexOf(t.toLowerCase()) >= 0;
+        });
 
         /*
         this is a bit inefficient - it's basically to stop, when you autocomplete something like this
@@ -325,14 +346,16 @@ class RuleTransform {
         */
         
         line = RuleTransform.strip_prelude(line);
-        line = fromDir + ' ' + line;
+        if (fromDir) line = fromDir + ' ' + line;
 
         var tokens = tokenizeRuleLine(line);
         if (!tokens) return null;        
         for (var i = 0; i < tokens.length; i++) {
             tokens[i] = RuleTransform.applyTransformationToToken(tokens[i], transformation);            
         }        
-        return tokens.join(' ');
+        var result = tokens.join(' ');
+        if (modifiers.length > 0) result = modifiers.join(' ') + ' ' + result;
+        return result;
     }
 
     static rotateRuleLineToDirection(line, newDir) {
@@ -347,10 +370,38 @@ class RuleTransform {
         return transformed_rule;
     }
     
+    // Direction names by the index get_direction_from_suffix returns
+    // (0=up, 1=down, 2=left, 3=right, 4=horizontal, 5=vertical).
+    static DIRECTION_NAMES = ['up', 'down', 'left', 'right', 'horizontal', 'vertical'];
+
+    static inferDirectionFromSuffixes(line) {
+        line = RuleTransform.stripRuleComment(line);
+        var tokens = tokenizeRuleLine(line);
+        if (!tokens) return null;
+        for (var i = 0; i < tokens.length; i++) {
+            var suffix = RuleTransform.get_object_directional_suffix(tokens[i]);
+            if (!suffix) continue;
+            var dir = RuleTransform.get_direction_from_suffix(suffix);
+            if (dir === null || dir === undefined) continue;
+            return RuleTransform.DIRECTION_NAMES[dir];
+        }
+        return null;
+    }
+
     static tryTransformRuleLine(line, newDir) {
         var fromDir = RuleTransform.getFirstRuleDirection(line);
-        if (!fromDir) return null;
-        if (!RuleTransform.directions_compatible(fromDir, newDir)) return null;
-        return RuleTransform.rotateRuleLineToDirection(line, newDir);
+        if (fromDir) {
+            if (!RuleTransform.directions_compatible(fromDir, newDir)) return null;
+            return RuleTransform.rotateRuleLineToDirection(line, newDir);
+        }
+        // No direction prefix: infer the direction from directional object
+        // suffixes (e.g. marshmallow_u -> up), so the mirror also works for
+        // the common directionless rules. The suggestion keeps no prefix.
+        var inferred = RuleTransform.inferDirectionFromSuffixes(line);
+        if (!inferred) return null;
+        if (!RuleTransform.directions_compatible(inferred, newDir)) return null;
+        var transformation = RuleTransform.DIR_TRANSFORMATION_RULES[inferred][newDir];
+        if (!transformation) return null;
+        return RuleTransform.applyTransformation(line, transformation, null);
     }
 }

@@ -490,7 +490,20 @@
                 var prevDir = RuleTransform.matchRuleDirection(prevLine);
                 var transformed = RuleTransform.tryTransformRuleLine(prevLine, curDir);
                 if (transformed) {
-                    ruleMirrorFirst.push({ text: transformed, extra: '', tag: 'EXTENDED_AUTOCOMPLETE', render: renderHint });
+                    // Don't suggest a rule that already exists elsewhere in the file.
+                    var normalized = transformed.trim().replace(/\s+/g, ' ').toLowerCase();
+                    var duplicate = false;
+                    for (var ln = 0; ln < editor.lineCount(); ln++) {
+                        if (ln === cur.line) continue;
+                        var other = editor.getLine(ln);
+                        if (other && other.trim().replace(/\s+/g, ' ').toLowerCase() === normalized) {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if (!duplicate) {
+                        ruleMirrorFirst.push({ text: transformed, extra: '', tag: 'EXTENDED_AUTOCOMPLETE', render: renderHint });
+                    }
                 }   
                     
             }
@@ -753,8 +766,11 @@
                     }
                 }
             }
+            // The mirrored rule is the point of the feature, so it goes first
+            // (and is the default accept) instead of trailing the plain
+            // direction word.
             if (ruleMirrorFirst.length) {
-                list = list.concat(ruleMirrorFirst);
+                list = ruleMirrorFirst.concat(list);
             }
 
             //state.legend_aggregates
