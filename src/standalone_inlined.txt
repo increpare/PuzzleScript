@@ -17986,28 +17986,27 @@ window.requestAnimationFrame(loop);
 
 window.Mobile = {};
 
-//stolen from https://github.com/Modernizr/Modernizr/blob/master/feature-detects/touchevents.js
-Mobile.hasTouch = function () {
-    var bool;
-    if (navigator.maxTouchPoints > 0 || ('ontouchstart' in window) || window.DocumentTouch && document instanceof DocumentTouch) {
-        bool = true;
-    } else {
-        /*
-        //don't know what's happening with this, so commented it out
-        var query = ['@media (',prefixes.join('touch-enabled),    ('),'heartz',')','{#modernizr{top:9px;position:absolute}}'].join('');
-        testStyles(query, function( node ) {
-          bool = node.offsetTop === 9;
-        });*/
+Mobile.enableOnTouch = function (event) {
+    if (event.isTrusted && (event.type === 'touchstart' || event.pointerType === 'touch')) {
+        Mobile.enable(true);
     }
-    return bool;
-}
+};
 
 Mobile.enable = function (force) {
-    if ((force || Mobile.hasTouch()) && !Mobile._instance) {
-        Mobile._instance = new Mobile.GestureHandler();
-        Mobile._instance.bindEvents();
-        Mobile._instance.bootstrap();
+    if (Mobile._instance) { return Mobile._instance; }
+    // Touch APIs and even reported touch points can come from a virtual digitizer.
+    // Show controls immediately on touch-first devices and wait for input elsewhere.
+    if (!force && !window.matchMedia('(pointer: coarse) and (any-hover: none)').matches) {
+        window.addEventListener('pointerdown', Mobile.enableOnTouch, true);
+        window.addEventListener('touchstart', Mobile.enableOnTouch, true);
+        return;
     }
+    window.removeEventListener('pointerdown', Mobile.enableOnTouch, true);
+    window.removeEventListener('touchstart', Mobile.enableOnTouch, true);
+    Mobile._instance = new Mobile.GestureHandler();
+    Mobile._instance.bindEvents();
+    Mobile._instance.bootstrap();
+    if (IDE) { Mobile._instance.setFocusElement(document.getElementById('gameCanvas')); }
     return Mobile._instance;
 };
 
@@ -18274,10 +18273,7 @@ Mobile.setupPlayerControls = function () {
     var panel = menu.firstChild;
     panel.tabIndex = -1;
     var links = document.getElementById('playerLinks');
-    if (links) {
-        links.hidden = false;
-        if (Mobile.hasTouch()) { panel.querySelector('.player-menu-footer').appendChild(links); }
-    }
+    if (links) { links.hidden = false; }
     function setMenu(open, keyboard) {
         Mobile.releasePlayerButtons();
         if (Mobile._instance) { Mobile._instance.cancelTouch(); }
